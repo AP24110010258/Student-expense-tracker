@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="flex justify-center items-center py-12">
+  <div class="glass rounded-3xl p-10 glow-aqua w-full max-w-md animate-in">
+    <div class="text-center mb-10">
+      <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl mb-4"
+           style="background: linear-gradient(135deg, var(--teal), var(--aqua)); box-shadow: 0 0 25px rgba(34,211,238,0.4);">
+        🔐
+      </div>
+      <h1 class="text-2xl font-extrabold" style="color: var(--text-bright);">Secure Access</h1>
+      <p class="text-sm mt-2" style="color: var(--text-dim);">Enter your credentials to manage your finances</p>
+    </div>
+
+    <form action="/login" method="POST" class="space-y-6">
+      <div class="field-group">
+        <input type="text" name="username" placeholder="Type your username..." required/>
+        <label>Username</label>
+      </div>
+      <div class="field-group">
+        <input type="password" name="password" placeholder="••••••••" required/>
+        <label>Password</label>
+      </div>
+      
+      <button type="submit" class="btn btn-aqua mt-4">
+        Login Now
+      </button>
+    </form>
+
+    <div class="mt-8 pt-8 border-t border-[rgba(34,211,238,0.1)] text-center">
+      <p class="text-sm" style="color: var(--text-dim);">
+        Don't have an account? 
+        <a href="/register" class="font-bold hover:underline" style="color: var(--aqua);">Sign up here</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

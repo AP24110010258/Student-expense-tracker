@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>The Expense Tracker</title>
+  <meta name="description" content="The Expense Tracker — Dive deep into your finances. Track expenses, income, budgets and get AI-powered tips."/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --bg-deep:      #060f1d;
+      --bg-ocean:     #0a1628;
+      --bg-card:      rgba(10, 30, 60, 0.55);
+      --bg-card-alt:  rgba(8, 24, 50, 0.70);
+      --border:       rgba(13, 148, 136, 0.15);
+      --teal:         #4ade80;
+      --teal-bright:  #22c55e;
+      --teal-dim:     rgba(74, 222, 128, 0.15);
+      --aqua:         #22d3ee;
+      --aqua-dim:     rgba(34, 211, 238, 0.10);
+      --seafoam:      #5eead4;
+      --seafoam-dim:  rgba(94, 234, 212, 0.10);
+      --coral:        #f87171;
+      --coral-dim:    rgba(248, 113, 113, 0.15);
+      --amber:        #fbbf24;
+      --amber-dim:    rgba(251, 191, 36, 0.10);
+      --text:         #d4e5f7;
+      --text-bright:  #eef4fb;
+      --text-dim:     #5b7a9d;
+      --danger:       #fb7185;
+      --success:      #34d399;
+    }
+
+    [data-theme="light"] {
+      --bg-deep:      #f0f4f8;
+      --bg-ocean:     #e2e8f0;
+      --bg-card:      rgba(255, 255, 255, 0.75);
+      --bg-card-alt:  rgba(255, 255, 255, 0.90);
+      --border:       rgba(13, 148, 136, 0.25);
+      --text:         #334155;
+      --text-bright:  #0f172a;
+      --text-dim:     #64748b;
+      --teal-dim:     rgba(34, 197, 94, 0.20);
+      --aqua-dim:     rgba(6, 182, 212, 0.20);
+      --coral-dim:    rgba(239, 68, 68, 0.20);
+      --seafoam-dim:  rgba(45, 212, 191, 0.20);
+      --amber-dim:    rgba(245, 158, 11, 0.20);
+    }
+    [data-theme="light"] body::after {
+      background: radial-gradient(circle at 50% 50%, transparent 10%, #f0f4f8 90%);
+    }
+    [data-theme="light"] .nav-bar {
+      background: rgba(255, 255, 255, 0.85);
+    }
+    [data-theme="light"] .field-group label {
+      background: #f0f4f8;
+    }
+    [data-theme="light"] input, [data-theme="light"] select {
+      background: rgba(255, 255, 255, 0.9) !important;
+      color: var(--text-bright) !important;
+    }
+    [data-theme="light"] select option { background: #ffffff; color: var(--text-bright); }
+
+    body {
+      background: var(--bg-deep);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Abstract Tech Background ─────────────────── */
+    .bg-main {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-image: url('https://images.unsplash.com/photo-1642104704074-907c0698cbd9?q=80&w=2664&auto=format&fit=crop');
+      background-size: cover;
+      background-position: center;
+      opacity: 0.15;
+      z-index: -3;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-image: 
+        linear-gradient(rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+      background-size: 50px 50px;
+      z-index: -2;
+      animation: pan-grid 30s linear infinite;
+    }
+    
+    body::after {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at 50% 50%, transparent 10%, var(--bg-deep) 90%);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    @keyframes pan-grid {
+      0% { background-position: 0 0; }
+      100% { background-position: 50px 50px; }
+    }
+
+    /* ── Floating Data Nodes ────────── */
+    .data-nodes {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .node {
+      position: absolute;
+      width: 3px; height: 3px;
+      background: var(--aqua);
+      box-shadow: 0 0 10px currentColor;
+      opacity: 0;
+      animation: float-node linear infinite;
+    }
+    .node:nth-child(1)  { left: 10%; animation-duration: 18s; animation-delay: 0s; color: var(--aqua); }
+    .node:nth-child(2)  { left: 25%; animation-duration: 22s; animation-delay: 3s; color: var(--seafoam); }
+    .node:nth-child(3)  { left: 40%; animation-duration: 16s; animation-delay: 1s; color: var(--teal-bright); }
+    .node:nth-child(4)  { left: 55%; animation-duration: 24s; animation-delay: 5s; color: var(--coral); }
+    .node:nth-child(5)  { left: 70%; animation-duration: 20s; animation-delay: 2s; color: var(--aqua); }
+    .node:nth-child(6)  { left: 85%; animation-duration: 19s; animation-delay: 4s; color: var(--seafoam); }
+    .node:nth-child(7)  { left: 15%; animation-duration: 21s; animation-delay: 6s; color: var(--teal-bright); }
+    .node:nth-child(8)  { left: 60%; animation-duration: 17s; animation-delay: 7s; color: var(--aqua); }
+    .node:nth-child(9)  { left: 35%; animation-duration: 23s; animation-delay: 8s; color: var(--coral); }
+    .node:nth-child(10) { left: 90%; animation-duration: 25s; animation-delay: 1s; color: var(--seafoam); }
+
+    @keyframes float-node {
+      0%   { transform: translateY(100vh); opacity: 0; }
+      10%  { opacity: 0.8; }
+      90%  { opacity: 0.8; }
+      100% { transform: translateY(-10vh); opacity: 0; }
+    }
+
+    /* ── Glass Card ──────────────────────────────── */
+    .glass {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Caustic light overlay on cards */
+    .glass::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background:
+        radial-gradient(ellipse 30% 20% at 30% 20%, rgba(34,211,238,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 25% 25% at 70% 60%, rgba(94,234,212,0.03) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glass > * { position: relative; z-index: 1; }
+
+    /* ── Glow Variants ───────────────────────────── */
+    .glow-teal    { box-shadow: 0 0 35px rgba(74,222,128,0.15), inset 0 1px 0 rgba(74,222,128,0.10); border-color: rgba(74,222,128,0.30); }
+    .glow-aqua    { box-shadow: 0 0 35px rgba(34,211,238,0.12), inset 0 1px 0 rgba(34,211,238,0.08); border-color: rgba(34,211,238,0.25); }
+    .glow-seafoam { box-shadow: 0 0 30px rgba(94,234,212,0.10), inset 0 1px 0 rgba(94,234,212,0.06); border-color: rgba(94,234,212,0.20); }
+    .glow-coral   { box-shadow: 0 0 30px rgba(248,113,113,0.12), inset 0 1px 0 rgba(248,113,113,0.06); border-color: rgba(248,113,113,0.25); }
+    .glow-red     { box-shadow: 0 0 24px rgba(251,113,133,0.20); border-color: rgba(251,113,133,0.30); }
+
+    /* ── Nav ─────────────────────────────────────── */
+    .nav-bar {
+      background: rgba(6, 15, 29, 0.85);
+      border-bottom: 1px solid rgba(13,148,136,0.12);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
+    .nav-link {
+      color: var(--text-dim);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 50px;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      position: relative;
+    }
+    .nav-link:hover {
+      color: var(--aqua);
+      background: var(--aqua-dim);
+    }
+    .nav-link.active {
+      color: var(--bg-deep);
+      background: linear-gradient(135deg, var(--teal-bright), var(--aqua));
+      box-shadow: 0 0 20px rgba(34,211,238,0.25);
+    }
+    .brand-text {
+      font-weight: 800;
+      font-size: 20px;
+      background: linear-gradient(135deg, var(--seafoam), var(--aqua), var(--teal-bright));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Inputs ──────────────────────────────────── */
+    input, select {
+      background: rgba(6, 15, 35, 0.9) !important;
+      border: 1.5px solid rgba(13,148,136,0.18) !important;
+      color: var(--text-bright) !important;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 14px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      width: 100%;
+      outline: none;
+      transition: all 0.35s ease;
+    }
+    input:focus, select:focus {
+      border-color: rgba(34,211,238,0.55) !important;
+      box-shadow: 0 0 20px rgba(34,211,238,0.08), inset 0 0 12px rgba(34,211,238,0.03);
+    }
+    input::placeholder { color: transparent; }
+    input:focus::placeholder { color: var(--text-dim); }
+    select option { background: #0a1628; color: var(--text); }
+
+    /* ── Floating Labels ────────────────────────── */
+    .field-group {
+      position: relative;
+      margin-top: 10px;
+    }
+    .field-group label {
+      position: absolute;
+      left: 18px;
+      top: 14px;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      color: var(--text-dim);
+      font-size: 14px;
+      font-weight: 500;
+      background: #060f23;
+      padding: 0 6px;
+      border-radius: 4px;
+    }
+    .field-group input:focus + label,
+    .field-group input:not(:placeholder-shown) + label,
+    .field-group select:focus + label,
+    .field-group select:not([value=""]) + label {
+      top: -10px;
+      left: 12px;
+      font-size: 11px;
+      color: var(--aqua);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    /* ── Buttons ─────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border-radius: 50px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.35s ease;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 0; height: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      transform: translate(-50%, -50%);
+      transition: width 0.5s ease, height 0.5s ease;
+    }
+    .btn:hover::after {
+      width: 300px;
+      height: 300px;
+    }
+    .btn-teal {
+      background: linear-gradient(135deg, var(--teal), var(--teal-bright));
+      color: #000;
+      font-weight: 800;
+      box-shadow: 0 4px 25px rgba(74,222,128,0.30);
+    }
+    .btn-teal:hover {
+      box-shadow: 0 6px 35px rgba(74,222,128,0.45);
+      transform: translateY(-2px);
+    }
+    .btn-aqua {
+      background: linear-gradient(135deg, var(--aqua), var(--seafoam));
+      color: var(--bg-deep);
+      box-shadow: 0 4px 25px rgba(34,211,238,0.25);
+    }
+    .btn-aqua:hover {
+      box-shadow: 0 6px 35px rgba(34,211,238,0.40);
+      transform: translateY(-2px);
+    }
+    .btn-coral {
+      background: linear-gradient(135deg, var(--coral), #fca5a5);
+      color: white;
+      box-shadow: 0 4px 25px rgba(248,113,113,0.25);
+    }
+    .btn-coral:hover {
+      box-shadow: 0 6px 35px rgba(248,113,113,0.40);
+      transform: translateY(-2px);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* ── Section Headers ─────────────────────────── */
+    .section-title {
+      font-weight: 700;
+      font-size: 19px;
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-title .icon {
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 12px;
+      font-size: 16px;
+    }
+
+    /* ── Labels ───────────────────────────────────── */
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    /* ── Pill Badges ─────────────────────────────── */
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 50px;
+      letter-spacing: 0.5px;
+    }
+    .badge-teal {
+      background: var(--teal-dim);
+      color: var(--teal-bright);
+      border: 1px solid rgba(74,222,128,0.20);
+    }
+    .badge-aqua {
+      background: var(--aqua-dim);
+      color: var(--aqua);
+      border: 1px solid rgba(34,211,238,0.15);
+    }
+    .badge-coral {
+      background: var(--coral-dim);
+      color: var(--coral);
+      border: 1px solid rgba(248,113,113,0.15);
+    }
+
+    /* ── Tables ───────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      padding: 0 0 16px 0;
+      text-align: left;
+      border-bottom: 1px solid rgba(13,148,136,0.12);
+    }
+    tbody tr {
+      border-bottom: 1px solid rgba(34,211,238,0.04);
+      transition: all 0.3s ease;
+    }
+    tbody tr:hover {
+      background: rgba(34,211,238,0.04);
+      box-shadow: inset 3px 0 0 var(--aqua);
+    }
+    tbody td { padding: 16px 0; font-size: 14px; }
+
+    /* ── Progress Bar ────────────────────────────── */
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(34,211,238,0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .progress-fill.teal   { background: linear-gradient(90deg, var(--teal), var(--seafoam)); }
+    .progress-fill.aqua   { background: linear-gradient(90deg, var(--aqua), var(--seafoam)); }
+    .progress-fill.coral  { background: linear-gradient(90deg, var(--coral), #fca5a5); }
+    .progress-fill.danger { background: linear-gradient(90deg, var(--danger), #fda4af); }
+
+    /* ── Scrollbar ───────────────────────────────── */
+    ::-webkit-scrollbar       { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(13,148,136,0.30); border-radius: 3px; }
+
+    /* ── Number Input Spinners ───────────────────── */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] { -moz-appearance: textfield; }
+
+    /* ── Animations ──────────────────────────────── */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.95); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    .animate-in {
+      animation: fadeInUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-in-d1 { animation-delay: 0.06s; opacity: 0; }
+    .animate-in-d2 { animation-delay: 0.12s; opacity: 0; }
+    .animate-in-d3 { animation-delay: 0.18s; opacity: 0; }
+    .animate-in-d4 { animation-delay: 0.24s; opacity: 0; }
+    .animate-in-d5 { animation-delay: 0.30s; opacity: 0; }
+
+    /* ── Stat card special styling ────────────────── */
+    .stat-card {
+      text-align: center;
+      padding: 22px 16px;
+      position: relative;
+    }
+    .stat-card .stat-value {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .stat-card .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+      color: var(--text-dim);
+    }
+
+    /* ── Delete button ───────────────────────────── */
+    .delete-btn {
+      color: var(--text-dim);
+      transition: all 0.25s ease;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .delete-btn:hover {
+      color: var(--danger);
+      background: rgba(251,113,133,0.10);
+    }
+
+    /* ── Bubble animation on hover for cards ─────── */
+    @keyframes bubble-rise {
+      0%   { transform: translateY(0) scale(1); opacity: 0.6; }
+      100% { transform: translateY(-60px) scale(0.3); opacity: 0; }
+    }
+  </style>
+  <script>
+    // Initialize theme BEFORE body renders to prevent flash
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  </script>
+</head>
+<body>
+
+  <!-- ── Dynamic Background ──────────────────────────── -->
+  <div class="bg-main"></div>
+  
+  <!-- ── Floating Data Nodes ──────────────────────────── -->
+  <div class="data-nodes">
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+    <div class="node"></div>
+  </div>
+
+  <!-- ── Navbar ─────────────────────────────────────── -->
+  <nav id="main-nav" class="nav-bar sticky top-0 z-50 px-8 py-4 flex justify-between items-center">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg"
+           style="background: linear-gradient(135deg, var(--teal), var(--aqua)); box-shadow: 0 0 20px rgba(34,211,238,0.3);">
+        🌊
+      </div>
+      <span class="brand-text">The Expense Tracker</span>
+    </div>
+    <div class="flex items-center gap-4">
+      {% if session.get('user_id') %}
+        <div class="flex gap-2 items-center">
+          <a href="/"          id="nav-home"      class="nav-link">🏠 Home</a>
+          <a href="/dashboard" id="nav-dashboard" class="nav-link">📊 Dashboard</a>
+          <button id="themeToggleBtn" class="nav-link hover:!bg-[rgba(34,211,238,0.15)] ml-1" title="Toggle Light/Dark Mode">🌞</button>
+          <div class="h-6 w-[1px] bg-[rgba(34,211,238,0.2)] mx-2"></div>
+          <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--seafoam);">
+            {{ session.get('username') }}
+            {% if session.get('badges') and session.get('badges')|length > 0 %}
+              <span class="ml-1" title="Badges: {{ session.get('badges')|join(', ') }}">{{ session.get('badges')[0].split('|')[1] }}</span>
+            {% endif %}
+          </span>
+          <a href="/logout" class="nav-link !text-[var(--danger)] hover:!bg-[rgba(251,113,133,0.1)]">🚪 Logout</a>
+        </div>
+      {% else %}
+        <div class="flex gap-2">
+          <a href="/login"    class="nav-link">🔑 Login</a>
+          <a href="/register" class="nav-link active">✨ Join Now</a>
+        </div>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main class="relative z-10 max-w-5xl mx-auto px-4 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- ── Budget Toast Notification ─────────────────── -->
+  <div id="budgetToast" class="fixed bottom-5 right-5 z-50 transform translate-y-full opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toastBody" class="glass p-5 rounded-2xl flex items-start gap-4 max-w-sm transition-all duration-300 shadow-lg" style="background: rgba(6,15,29,0.96); border-left: 4px solid var(--danger); box-shadow: 0 0 24px rgba(251,113,133,0.20);">
+      <div id="toastIcon" class="text-2xl mt-0.5">🚨</div>
+      <div class="flex-1">
+        <h3 id="toastTitle" class="font-bold text-sm mb-1 uppercase tracking-wide" style="color: var(--danger);">Budget Exceeded</h3>
+        <p id="toastMessage" class="text-sm leading-relaxed" style="color: var(--text);"></p>
+      </div>
+      <button onclick="hideToast()" class="hover:text-white transition" style="color: var(--text-dim);">✖</button>
+    </div>
+  </div>
+
+  <!-- ── Success Toast ─────────────────────────────── -->
+  <div id="successToast" class="fixed bottom-5 right-5 z-50 transform translate-y-full opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="glass p-4 rounded-2xl glow-teal flex items-center gap-3 max-w-sm" style="background: rgba(6,15,29,0.96); border-left: 4px solid var(--seafoam);">
+      <div class="text-xl">✅</div>
+      <p id="successMessage" class="text-sm font-semibold" style="color: var(--seafoam);">Saved successfully!</p>
+    </div>
+  </div>
+
+  <script>
+    // ── Active nav link highlighting ──────────────────
+    const path = window.location.pathname;
+    if (path === '/') {
+      document.getElementById('nav-home').classList.add('active');
+    } else if (path === '/dashboard') {
+      document.getElementById('nav-dashboard').classList.add('active');
+    }
+
+    // ── Toast functions ──────────────────────────────
+    function showToast(message, type = 'danger') {
+      const toast = document.getElementById('budgetToast');
+      const toastTitle = document.getElementById('toastTitle');
+      const toastIcon = document.getElementById('toastIcon');
+      const toastBody = document.getElementById('toastBody');
+
+      document.getElementById('toastMessage').innerText = message;
+      
+      if (type === 'warning') {
+        toastTitle.innerText = 'Budget Warning';
+        toastTitle.style.color = 'var(--amber)';
+        toastIcon.innerText = '⚠️';
+        toastBody.style.borderLeft = '4px solid var(--amber)';
+        toastBody.style.boxShadow = '0 0 24px rgba(251,191,36,0.20)';
+      } else {
+        toastTitle.innerText = 'Budget Exceeded';
+        toastTitle.style.color = 'var(--danger)';
+        toastIcon.innerText = '🚨';
+        toastBody.style.borderLeft = '4px solid var(--danger)';
+        toastBody.style.boxShadow = '0 0 24px rgba(251,113,133,0.20)';
+      }
+
+      toast.classList.remove('translate-y-full', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      setTimeout(hideToast, 5000);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById('budgetToast');
+      toast.classList.add('translate-y-full', 'opacity-0');
+      toast.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+    }
+
+    function showSuccess(msg) {
+      const toast = document.getElementById('successToast');
+      document.getElementById('successMessage').innerText = msg || 'Saved successfully!';
+      toast.classList.remove('translate-y-full', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      setTimeout(() => {
+        toast.classList.add('translate-y-full', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      }, 2500);
+    }
+
+    // ── Number counting animation ─────────────────────
+    function animateValue(obj, start, end, duration) {
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        const val = (progress * (end - start) + start).toFixed(2);
+        obj.innerHTML = '₹' + val;
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.count-up').forEach(el => {
+        const endVal = parseFloat(el.getAttribute('data-value'));
+        animateValue(el, 0, endVal, 1500);
+      });
+
+      // Theme toggle logic
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      if(themeToggleBtn) {
+        if(document.documentElement.getAttribute('data-theme') === 'light') {
+          themeToggleBtn.innerText = '🌙';
+        }
+        themeToggleBtn.addEventListener('click', () => {
+          if (document.documentElement.getAttribute('data-theme') === 'light') {
+            document.documentElement.removeAttribute('data-theme');
+            localStorage.setItem('theme', 'dark');
+            themeToggleBtn.innerText = '🌞';
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+            localStorage.setItem('theme', 'light');
+            themeToggleBtn.innerText = '🌙';
+          }
+          // If chart exists, re-render styling based on new theme
+          if (typeof Chart !== 'undefined' && Chart.instances.length > 0) {
+            window.location.reload(); // Quick way to force chart theme update
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

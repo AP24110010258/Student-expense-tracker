@@ -1,0 +1,372 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- ── Page Header ────────────────────────────────── -->
+<div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-8 animate-in animate-in-d1">
+  <div>
+    <h1 class="text-3xl font-extrabold mb-2" style="color: var(--text-bright);">
+      Welcome back, <span style="background: linear-gradient(135deg, var(--seafoam), var(--aqua)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">{{ session.get('username') }}</span>
+    </h1>
+    <p class="text-sm" style="color: var(--text-dim);">Your financial deep-dive at a glance 🌊</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="/export" class="btn btn-aqua" style="width: auto; padding: 12px 24px; font-size: 13px;">
+      📤 Export CSV
+    </a>
+    <button onclick="exportPDF()" class="btn btn-coral" style="width: auto; padding: 12px 24px; font-size: 13px;">
+      📄 Export PDF
+    </button>
+  </div>
+</div>
+
+<!-- ── Filter & Search Bar ─────────────────────────── -->
+<div class="glass rounded-2xl p-4 mb-8 flex flex-col md:flex-row gap-4 animate-in animate-in-d1 shadow-lg border-[rgba(34,211,238,0.1)]">
+  <form action="/" method="GET" class="flex-1 flex flex-col md:flex-row gap-4">
+    <div class="flex-1">
+      <input type="text" name="search" value="{{ search }}" placeholder="🔍 Search description..." class="!py-3"/>
+    </div>
+    <div class="w-full md:w-48">
+      <input type="month" name="month" value="{{ month }}" class="!py-3"/>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-aqua !py-3 !px-6 !text-xs">Apply</button>
+      <a href="/" class="btn !bg-[rgba(255,255,255,0.05)] !text-[var(--text-dim)] !py-3 !px-6 !text-xs hover:!bg-[rgba(255,255,255,0.1)]">Clear</a>
+    </div>
+  </form>
+</div>
+
+<!-- ── Add Expense & Add Income ─────────────────────── -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+
+  <!-- Add Expense -->
+  <div class="glass rounded-2xl p-7 glow-coral animate-in animate-in-d2">
+    <h2 class="section-title mb-6 flex justify-between items-center">
+      <div>
+        <span class="icon" style="background: var(--coral-dim); color: var(--coral);">💸</span>
+        Add Expense
+      </div>
+      <div>
+        <label for="receipt_upload" class="cursor-pointer text-xs font-bold uppercase tracking-wider px-3 py-2 rounded-lg transition-all" style="background: var(--seafoam-dim); color: var(--seafoam); border: 1px solid rgba(94, 234, 212, 0.2);">
+          📸 Scan Receipt
+        </label>
+        <input type="file" id="receipt_upload" accept="image/*" class="hidden" onchange="handleReceiptScan(event)"/>
+      </div>
+    </h2>
+    <form id="expenseForm" onsubmit="submitExpense(event)" class="flex flex-col gap-4">
+      <div class="field-group">
+        <input type="text" name="title" placeholder="e.g. Lunch, Uber ride" required/>
+        <label>Title</label>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field-group">
+          <input type="number" name="amount" placeholder="0.00" step="0.01" required/>
+          <label>Amount (₹)</label>
+        </div>
+        <div class="field-group">
+          <select name="category" required onchange="this.setAttribute('value', this.value)">
+            <option value="" disabled selected></option>
+            <option value="Food">🍕 Food</option>
+            <option value="Transport">🚕 Transport</option>
+            <option value="Books">📚 Books</option>
+            <option value="Entertainment">🎮 Entertainment</option>
+            <option value="Health">💊 Health</option>
+            <option value="Other">📦 Other</option>
+          </select>
+          <label>Category</label>
+        </div>
+      </div>
+      <div class="field-group">
+        <input type="date" name="date" required/>
+        <label>Date</label>
+      </div>
+      <div class="flex items-center gap-2 mt-1">
+        <input type="checkbox" name="is_recurring" id="is_recurring" class="!w-auto !p-0" style="width: 16px; height: 16px;">
+        <label for="is_recurring" class="text-sm font-semibold" style="color: var(--text-dim);">Monthly Recurring Expense?</label>
+      </div>
+      <button type="submit" id="btn-add-expense" class="btn btn-coral mt-2">
+        💸 Add Expense
+      </button>
+    </form>
+  </div>
+
+  <!-- Add Income -->
+  <div class="glass rounded-2xl p-7 glow-teal animate-in animate-in-d3">
+    <h2 class="section-title mb-6">
+      <span class="icon" style="background: var(--teal-dim); color: var(--teal-bright);">💰</span>
+      Add Income
+    </h2>
+    <form action="/add_income" method="POST" class="flex flex-col gap-4">
+      <div class="field-group">
+        <input type="text" name="source" placeholder="e.g. Pocket money, Freelance" required/>
+        <label>Source</label>
+      </div>
+      <div class="field-group">
+        <input type="number" name="amount" placeholder="0.00" step="0.01" required/>
+        <label>Amount (₹)</label>
+      </div>
+      <div class="field-group">
+        <input type="date" name="date" required/>
+        <label>Date</label>
+      </div>
+      <button type="submit" id="btn-add-income" class="btn btn-teal mt-2">
+        💰 Add Income
+      </button>
+    </form>
+  </div>
+
+</div>
+
+<!-- ── Set Category Budgets ─────────────────────────── -->
+<div class="glass rounded-2xl p-7 mb-8 glow-aqua animate-in animate-in-d4">
+  <h2 class="section-title mb-6">
+    <span class="icon" style="background: var(--aqua-dim); color: var(--aqua);">🎯</span>
+    Set Category Budgets
+  </h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+    {% set categories = ['Food', 'Transport', 'Books', 'Entertainment', 'Health', 'Other'] %}
+    {% set cat_icons = {'Food': '🍕', 'Transport': '🚕', 'Books': '📚', 'Entertainment': '🎮', 'Health': '💊', 'Other': '📦'} %}
+    {% for cat in categories %}
+    <div class="flex items-center gap-3 group">
+      <label class="font-semibold text-sm w-32 flex items-center gap-2" style="color: var(--text-dim);">
+        <span>{{ cat_icons[cat] }}</span> {{ cat }}
+      </label>
+      <div class="flex-1 relative">
+        <input type="number" id="budget_{{ cat }}" value="{{ budgets.get(cat, '') }}"
+               placeholder="No limit" class="text-right font-medium !pr-3" step="0.01"
+               style="font-size: 14px;"/>
+      </div>
+      <button onclick="saveBudget('{{ cat }}')" id="btn-save-{{ cat }}"
+              class="font-bold text-xs px-5 py-3 rounded-full transition-all duration-300 w-[85px] text-center"
+              style="background: var(--teal-dim); color: var(--teal-bright); border: 1px solid rgba(13,148,136,0.25);"
+              onmouseover="this.style.background='rgba(13,148,136,0.30)'; this.style.boxShadow='0 0 12px rgba(13,148,136,0.2)'"
+              onmouseout="this.style.background='var(--teal-dim)'; this.style.boxShadow='none'">
+        Save
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── Recent Expenses ─────────────────────────────── -->
+<div class="glass rounded-2xl p-7 mb-6 animate-in animate-in-d5">
+  <h2 class="section-title mb-6">
+    <span class="icon" style="background: var(--coral-dim); color: var(--coral);">📋</span>
+    Recent Expenses
+  </h2>
+  {% if expenses %}
+  <div class="overflow-x-auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Date</th>
+          <th>Amount</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in expenses %}
+        <tr>
+          <td class="font-semibold pr-4" style="color: var(--text-bright);">{{ e['title'] }}</td>
+          <td class="pr-4">
+            <span class="badge badge-teal">{{ e['category'] }}</span>
+          </td>
+          <td style="color: var(--text-dim);" class="pr-4">{{ e['date'] }}</td>
+          <td class="font-bold" style="color: var(--coral);">₹{{ e['amount'] }}</td>
+          <td>
+            <a href="/delete_expense/{{ e['id'] }}"
+               onclick="return confirm('Delete this expense?')"
+               class="delete-btn">✕</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-10">
+    <div class="text-4xl mb-3">🐠</div>
+    <p class="text-sm" style="color: var(--text-dim);">No expenses yet — add your first one above!</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Income Records ──────────────────────────────── -->
+<div class="glass rounded-2xl p-7 animate-in animate-in-d5">
+  <h2 class="section-title mb-6">
+    <span class="icon" style="background: var(--teal-dim); color: var(--seafoam);">💵</span>
+    Income Records
+  </h2>
+  {% if incomes %}
+  <div class="overflow-x-auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Date</th>
+          <th>Amount</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in incomes %}
+        <tr>
+          <td class="font-semibold pr-4" style="color: var(--text-bright);">{{ i['source'] }}</td>
+          <td style="color: var(--text-dim);" class="pr-4">{{ i['date'] }}</td>
+          <td class="font-bold" style="color: var(--seafoam);">₹{{ i['amount'] }}</td>
+          <td>
+            <a href="/delete_income/{{ i['id'] }}"
+               onclick="return confirm('Delete this income?')"
+               class="delete-btn">✕</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-10">
+    <div class="text-4xl mb-3">🐡</div>
+    <p class="text-sm" style="color: var(--text-dim);">No income records yet — add your first one above!</p>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  async function submitExpense(e) {
+    e.preventDefault();
+    const form = e.target;
+    // Disable button to prevent double-submit
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = "⏳ Processing...";
+
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    const isRecurringCheckbox = document.getElementById('is_recurring');
+    if (isRecurringCheckbox) {
+      data.is_recurring = isRecurringCheckbox.checked;
+    }
+
+    try {
+      const res = await fetch('/add_expense', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      
+      const result = await res.json();
+      
+      if (result.success) {
+        if (result.exceeded) {
+          const over = (result.spent - result.limit).toFixed(2);
+          showToast(`You have spent ₹${result.spent.toFixed(2)} of your ₹${result.limit.toFixed(2)} limit for ${result.category} (₹${over} over!)`, 'danger');
+          // Wait for the user to read the toast before reloading the page to show new data
+          setTimeout(() => window.location.reload(), 4000);
+        } else if (result.near_limit) {
+          const percent = ((result.spent / result.limit) * 100).toFixed(1);
+          showToast(`Warning: You have used ${percent}% of your ₹${result.limit.toFixed(2)} limit for ${result.category}!`, 'warning');
+          setTimeout(() => window.location.reload(), 4000);
+        } else if (result.near_income_limit) {
+          const percent = ((result.total_overall_spent / result.total_income) * 100).toFixed(1);
+          showToast(`Warning: You have used ${percent}% of your total income!`, 'warning');
+          setTimeout(() => window.location.reload(), 4000);
+        } else {
+          window.location.reload();
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      window.location.reload(); // Fallback on error
+    }
+  }
+
+  async function saveBudget(category) {
+    const input = document.getElementById('budget_' + category);
+    const limit = input.value;
+    
+    try {
+      const res = await fetch('/set_budget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, limit })
+      });
+      if (res.ok) {
+        showSuccess(`${category} budget saved!`);
+        input.style.borderColor = 'var(--aqua)';
+        setTimeout(() => input.style.borderColor = 'rgba(13,148,136,0.18)', 1200);
+      }
+    } catch (err) {
+      console.error('Failed to set budget', err);
+    }
+  }
+
+  async function handleReceiptScan(e) {
+    const file = e.target.files[0];
+    if(!file) return;
+    
+    const label = document.querySelector('label[for="receipt_upload"]');
+    const originalText = label.innerText;
+    label.innerText = '⏳ Scanning...';
+    
+    const reader = new FileReader();
+    reader.onload = async function() {
+        const base64str = reader.result.split(',')[1];
+        try {
+            const res = await fetch('/api/scan_receipt', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ image: base64str })
+            });
+            // Let's get raw text first to handle 500 error HTMLs gracefully
+            const rawText = await res.text();
+            let data;
+            try {
+                data = JSON.parse(rawText);
+            } catch(e) {
+                console.error("Not JSON:", rawText);
+                alert("Server Error. Check console! Output: " + rawText.substring(0, 100));
+                return;
+            }
+            if(data.success) {
+                document.querySelector('input[name="title"]').value = data.title;
+                document.querySelector('input[name="amount"]').value = data.amount;
+                showSuccess('Receipt scanned successfully!');
+            } else {
+                alert('Could not read receipt correctly: ' + (data.error || 'Unknown Error'));
+            }
+        } catch(err) {
+            console.error(err);
+            alert('Scan failed text: ' + err.message);
+        } finally {
+            label.innerText = originalText;
+            e.target.value = ''; // reset the input
+        }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function exportPDF() {
+    const element = document.body;
+    const opt = {
+      margin:       [10, 10], // top, left
+      filename:     'The_Expense_Tracker_Report.pdf',
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2, useCORS: true, logging: false },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    // Briefly hide toast notifications and nav buttons so they don't appear in PDF
+    document.querySelectorAll('.delete-btn').forEach(b => b.style.display = 'none');
+    document.getElementById('budgetToast').style.display = 'none';
+
+    html2pdf().from(element).set(opt).save().then(() => {
+        // Restore elements
+        document.querySelectorAll('.delete-btn').forEach(b => b.style.display = 'inline-flex');
+        document.getElementById('budgetToast').style.display = 'block';
+    });
+  }
+</script>
+
+{% endblock %}
